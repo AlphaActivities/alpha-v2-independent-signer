@@ -1,0 +1,27 @@
+name: Signer environment isolation smoke
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - qa/signer-environment-smoke
+    paths:
+      - .github/workflows/signer-environment-smoke.yml
+permissions: {}
+jobs:
+  protected-environment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    environment: alpha-v2-signing
+    steps:
+      - name: Confirm temporary fixture availability
+        shell: bash
+        env:
+          SIGNER_SMOKE_SENTINEL: ${{ secrets.ALPHA_V2_SIGNER_SMOKE_SENTINEL }}
+        run: |
+          set +x
+          if [[ -z "${SIGNER_SMOKE_SENTINEL:-}" ]]; then
+            echo "::error::Temporary signing environment fixture is missing."
+            exit 1
+          fi
+          echo "Protected signing environment fixture is available."
