@@ -1,0 +1,27 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {generateKeyPairSync} from 'node:crypto';
+import {mkdtemp,writeFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {createSignedApprovalLookup} from './signed-approval-entry.mjs';
+test('operator CLI signs only a unique registered approval',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'alpha-sign-'));
+ try {
+ const {privateKey,publicKey}=generateKeyPairSync('ed25519');
+ const key=join(dir,'key.pem'),registry=join(dir,'registry.json');
+ const row={batch_id:'907',approval_commit:'a'.repeat(40)};
+ await writeFile(key,privateKey.export({type:'pkcs8',format:'pem'}),{mode:0o600});
+ await writeFile(registry,JSON.stringify([row]));
+ const cli=fileURLToPath(new URL('./operator-sign-cli.mjs',import.meta.url));
+ const run=id=>execFileSync(process.execPath,[cli,id,registry,key],{encoding:'utf8',stdio:['ignore','pipe','pipe']});
+ const entry=JSON.parse(run('907'));
+ const lookup=createSignedApprovalLookup({readEntry:async()=>entry,publicKey,repository:'AlphaActivities/aksarbenlocksmiths'});
+ assert.equal(await lookup('907'),row.approval_commit);
+ assert.throws(()=>run('908'));
+ await writeFile(registry,JSON.stringify([row,row]));
+ assert.throws(()=>run('907'));
+ } finally {await rm(dir,{recursive:true,force:true});}
+});
