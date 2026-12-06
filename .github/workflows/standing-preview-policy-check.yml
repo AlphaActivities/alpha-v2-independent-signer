@@ -1,0 +1,25 @@
+name: One-time standing preview signer checks
+on:
+  push:
+    branches: [review/standing-mike-preview-v1]
+  pull_request:
+    paths:
+      - signer/standing-preview-grant.mjs
+      - signer/standing-preview-grant.test.mjs
+      - policies/mike-private-preview-v1.request.json
+      - .github/workflows/protected-standing-preview-signing.yml
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test signer/standing-preview-grant.test.mjs
+      - run: node --check signer/standing-preview-grant.mjs
