@@ -1,5 +1,11 @@
 name: Protected one-time standing preview authorization
 on:
+  push:
+    branches: [main]
+    paths:
+      - policies/mike-private-preview-v1.request.json
+      - signer/standing-preview-grant.mjs
+      - .github/workflows/protected-standing-preview-signing.yml
   workflow_dispatch:
 permissions:
   contents: read
