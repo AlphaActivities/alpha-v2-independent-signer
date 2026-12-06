@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "grantId": "mike-private-preview-v1",
+  "repository": "AlphaActivities/aksarbenlocksmiths",
+  "client": "mike",
+  "allowedPaths": [
+    "src/admin/Entrance.tsx",
+    "src/admin/admin.css"
+  ],
+  "allowedModes": [
+    "scoped-ai-multi",
+    "approved-edits"
+  ],
+  "maxTasks": 2,
+  "issuedAt": "2026-12-06T00:00:00.000Z",
+  "expiresAt": "2027-12-06T00:00:00.000Z",
+  "rules": {
+    "additionalSpend": 0,
+    "productionAllowed": false,
+    "stagingOnlyAfterTests": true,
+    "stopOnUnverifiedFailure": true,
+    "noLiveCustomerDataWrites": true,
+    "autonomousExecutionRequired": true
+  }
+}

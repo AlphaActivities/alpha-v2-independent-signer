@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {generateKeyPairSync,verify} from 'node:crypto';
+import {assertGrantRequest,signStandingGrant} from './standing-preview-grant.mjs';
+const grant={version:1,grantId:'mike-private-preview-v1',repository:'AlphaActivities/aksarbenlocksmiths',client:'mike',allowedPaths:['src/admin/Entrance.tsx','src/admin/admin.css'],allowedModes:['scoped-ai-multi','approved-edits'],maxTasks:2,issuedAt:'2026-12-06T00:00:00.000Z',expiresAt:'2027-12-06T00:00:00.000Z',rules:{additionalSpend:0,productionAllowed:false,stagingOnlyAfterTests:true,stopOnUnverifiedFailure:true,noLiveCustomerDataWrites:true,autonomousExecutionRequired:true}};
+const {privateKey,publicKey}=generateKeyPairSync('ed25519');
+test('signs exact bounded one-time grant',()=>{const entry=signStandingGrant(grant,privateKey);assert.equal(assertGrantRequest(entry.grant),true);assert.equal(verify(null,Buffer.from(JSON.stringify(['alpha-v2-standing-preview',1,entry.grant])),publicKey,Buffer.from(entry.signature,'base64')),true);});
+test('refuses any production or cost permission',()=>{for(const rules of [{...grant.rules,productionAllowed:true},{...grant.rules,additionalSpend:1},{...grant.rules,noLiveCustomerDataWrites:false}])assert.throws(()=>signStandingGrant({...grant,rules},privateKey),/protection/);});
+test('refuses wider file, mode, client, time and task scope',()=>{for(const p of [{allowedPaths:['src/admin/Entrance.tsx','src/admin/admin.css','src/admin/Settings.tsx']},{maxTasks:300},{client:'juan'},{expiresAt:'2035-01-01T00:00:00.000Z'},{allowedModes:['anything']}])assert.throws(()=>assertGrantRequest({...grant,...p}));});
+test('cross-protocol tampering invalidates signature',()=>{const entry=signStandingGrant(grant,privateKey);const changed={...grant,rules:{...grant.rules,productionAllowed:true}};assert.equal(verify(null,Buffer.from(JSON.stringify(['alpha-v2-standing-preview',1,changed])),publicKey,Buffer.from(entry.signature,'base64')),false);});
