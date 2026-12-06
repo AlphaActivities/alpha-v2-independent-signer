@@ -16,7 +16,7 @@ jobs:
       - name: Sign and validate a fixed disposable payload
         shell: bash
         env:
-          SIGNER_PRIVATE_KEY: ${{ secrets.ALPHA_V2_SIGNER_ED25519_PRIVATE_KEY }}
+          SIGNER_PRIVATE_KEY: ${{ secrets.ALPHA_V2_SIGNING_PRIVATE_KEY }}
         run: |
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
