@@ -1,0 +1,12 @@
+{
+  "classification": "test-only; not a live trust anchor",
+  "algorithm": "Ed25519",
+  "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAXVmmPdq2M4jvCSwxrlRSImH8oFbZKh8sgRoO7Fvp8XE=\n-----END PUBLIC KEY-----\n",
+  "sha256Spki": "5bfdd281d8f1eefb0431ac10db3c0a27ffaaa991bf20853a0e62ecae179865aa",
+  "runId": 47594885664,
+  "jobId": 145909437739,
+  "sourceCommit": "970821fa5c52356f7727d930dd82dd064582c2d1",
+  "validSignature": "passed",
+  "alteredPayload": "rejected",
+  "liveAuthorization": false
+}
