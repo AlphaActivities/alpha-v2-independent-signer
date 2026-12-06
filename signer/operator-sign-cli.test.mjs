@@ -25,3 +25,18 @@ test('operator CLI signs only a unique registered approval',async()=>{
  assert.throws(()=>run('907'));
  } finally {await rm(dir,{recursive:true,force:true});}
 });
+
+test('recorded disposable public key fingerprint and isolation',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const {createPublicKey,createHash,sign}=await import('node:crypto');
+ const evidence=JSON.parse(await readFile(new URL('./evidence/disposable-signer-verification.json',import.meta.url),'utf8'));
+ const publicKey=createPublicKey(evidence.publicKey);
+ assert.equal(publicKey.asymmetricKeyType,'ed25519');
+ assert.equal(createHash('sha256').update(publicKey.export({type:'spki',format:'der'})).digest('hex'),evidence.sha256Spki);
+ assert.equal(evidence.liveAuthorization,false);
+ const repository='AlphaActivities/aksarbenlocksmiths',batchId='000',commit='0'.repeat(40);
+ const {privateKey}=generateKeyPairSync('ed25519');
+ const signature=sign(null,Buffer.from(JSON.stringify(['alpha-v2-approval',1,repository,batchId,commit])),privateKey).toString('base64');
+ const lookup=createSignedApprovalLookup({readEntry:async()=>({version:1,repository,batchId,commit,signature}),publicKey,repository});
+ await assert.rejects(lookup(batchId),{message:'Invalid approval signature'});
+});
