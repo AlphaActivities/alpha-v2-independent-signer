@@ -1,0 +1,68 @@
+name: Permanent signer smoke
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sign-and-verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment: alpha-v2-signing
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Sign and validate a fixed disposable payload
+        shell: bash
+        env:
+          SIGNER_PRIVATE_KEY: ${{ secrets.ALPHA_V2_SIGNER_ED25519_PRIVATE_KEY }}
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {createHash, createPrivateKey, createPublicKey} from 'node:crypto';
+          import {appendFileSync} from 'node:fs';
+          import {signApprovalEntry} from './signer/approval-signing.mjs';
+          import {createSignedApprovalLookup} from './signer/signed-approval-entry.mjs';
+
+          const pem = process.env.SIGNER_PRIVATE_KEY;
+          delete process.env.SIGNER_PRIVATE_KEY;
+          assert.ok(pem, 'Protected signer environment secret is missing');
+          let privateKey;
+          try {
+            privateKey = createPrivateKey(pem);
+          } catch {
+            throw Error('Protected signer environment secret is not a valid private key');
+          }
+          assert.equal(privateKey.asymmetricKeyType, 'ed25519');
+          const publicKey = createPublicKey(privateKey);
+          const repository = 'AlphaActivities/aksarbenlocksmiths';
+          const batchId = '000';
+          const commit = '0'.repeat(40);
+          const entry = signApprovalEntry({repository, batchId, commit}, privateKey);
+
+          const lookup = candidate => createSignedApprovalLookup({
+            repository,
+            publicKey,
+            readEntry: async () => candidate,
+          });
+          assert.equal(await lookup(entry)(batchId), commit);
+          await assert.rejects(lookup({...entry, commit: '1'.repeat(40)})(batchId), {
+            message: 'Invalid approval signature',
+          });
+
+          const publicPem = publicKey.export({type: 'spki', format: 'pem'}).trimEnd();
+          const fingerprint = createHash('sha256')
+            .update(publicKey.export({type: 'spki', format: 'der'}))
+            .digest('hex');
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, [
+            'Disposable signature verified. Altered payload rejected.',
+            '',
+            'SHA256 of SPKI DER: ' + fingerprint,
+            '',
+            '\x60\x60\x60pem',
+            publicPem,
+            '\x60\x60\x60',
+            '',
+          ].join('\n'));
+          NODE
