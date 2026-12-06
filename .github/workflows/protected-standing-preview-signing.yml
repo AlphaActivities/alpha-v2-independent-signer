@@ -40,11 +40,14 @@ jobs:
           const entry=signStandingGrant(grant,privateKey);
           assert.equal(verify(null,Buffer.from(JSON.stringify(['alpha-v2-standing-preview',1,grant])),publicKey,Buffer.from(entry.signature,'base64')),true);
           writeFileSync('standing-preview-signed.json',JSON.stringify(entry,null,2)+'\n',{mode:0o600});
+          writeFileSync('standing-preview-verification-public.pem',publicKey.export({type:'spki',format:'pem'}),{mode:0o644});
           appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Bounded Mike private staging delegation signed and verified. No production, spending or credential permissions.\n');
           NODE
       - uses: actions/upload-artifact@v4
         with:
           name: alpha-v2-signed-standing-preview-grant
-          path: standing-preview-signed.json
+          path: |
+            standing-preview-signed.json
+            standing-preview-verification-public.pem
           retention-days: 7
           if-no-files-found: error
