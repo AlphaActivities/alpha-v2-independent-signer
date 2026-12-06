@@ -1,0 +1,37 @@
+name: Protected synthetic registration signing
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sign:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment: alpha-v2-signing
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Sign approved synthetic registration only
+        env:
+          SIGNER_PRIVATE_KEY: ${{ secrets.ALPHA_V2_SIGNING_PRIVATE_KEY }}
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync,appendFileSync} from 'node:fs';
+          import {createPrivateKey,createPublicKey,createHash} from 'node:crypto';
+          import {signApprovalEntry} from './signer/approval-signing.mjs';
+          import {createSignedApprovalLookup} from './signer/signed-approval-entry.mjs';
+          const registration=JSON.parse(readFileSync('approvals/907.json','utf8'));
+          assert.deepEqual(registration,{version:1,repository:'AlphaActivities/aksarbenlocksmiths',batchId:'907',commit:'b6698fc7d43c1747b4a6bad768ebb81320c04169'});
+          const pem=process.env.SIGNER_PRIVATE_KEY;
+          delete process.env.SIGNER_PRIVATE_KEY;
+          const key=createPrivateKey(pem);
+          const publicKey=createPublicKey(key);
+          assert.equal(createHash('sha256').update(publicKey.export({type:'spki',format:'der'})).digest('hex'),'5bfdd281d8f1eefb0431ac10db3c0a27ffaaa991bf20853a0e62ecae179865aa');
+          const entry=signApprovalEntry(registration,key);
+          const lookup=createSignedApprovalLookup({repository:registration.repository,publicKey,readEntry:async()=>entry});
+          assert.equal(await lookup('907'),registration.commit);
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY,JSON.stringify(entry)+'\n');
+          NODE
