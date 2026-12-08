@@ -1,0 +1,21 @@
+name: Standing development v2 independent review
+on:
+  push:
+    branches:
+      - review/standing-development-v2
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unsigned-scope-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check standing scope and unsigned synthetic signature
+        run: node --test signer/standing-development-grant.test.mjs
