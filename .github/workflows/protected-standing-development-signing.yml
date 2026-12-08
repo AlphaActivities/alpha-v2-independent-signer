@@ -6,7 +6,6 @@ on:
       - policies/mike-private-visual-v2.request.json
       - signer/standing-development-grant.mjs
       - signer/standing-development-grant.test.mjs
-      - .github/workflows/protected-standing-development-signing.yml
   workflow_dispatch:
 permissions:
   contents: read
@@ -62,6 +61,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -89,12 +89,25 @@ jobs:
           if(existsSync(target))assert.equal(readFileSync(target,'utf8'),value,'Signed grant changed unexpectedly');
           else writeFileSync(target,value,{mode:0o644});
           NODE
-      - name: Publish exact protected signed grant
+      - name: Publish signed grant only by protected pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add policies/mike-private-visual-v2.signed.json
-          if ! git diff --cached --quiet; then
-            git commit -m "Publish protected standing visual delegation v2"
-            git push origin HEAD:main
+          if git diff --cached --quiet; then
+            echo "Signed grant already published with identical contents. No write necessary." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
+          branch="review/standing-grant-v2-${GITHUB_RUN_ID}"
+          git switch -c "$branch"
+          git commit -m "Propose exact protected standing visual delegation v2"
+          git push origin "HEAD:refs/heads/$branch"
+          # This branch contains only the independently verified signed JSON.
+          # Repository rules enforce review before the protected main ref changes.
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
+            --title "Publish approved protected standing visual grant v2" \
+            --body "Created from GitHub protected signer run ${GITHUB_RUN_ID}. Existing Ed25519 signing key and public fingerprint verified. Exact immutable policy and current revocation ledger checked. No production code changes."
+          echo "Exact signed grant submitted via protected pull request." >> "$GITHUB_STEP_SUMMARY"
