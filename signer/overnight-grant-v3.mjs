@@ -20,7 +20,7 @@ export function assertOvernightGrantV3(grant){
   !/^0[89]\d{2}$/.test(grant.batchId??'')||
   grant.grantId!==grant.client+'-overnight-'+grant.batchId||
   grant.sourceRef!=='preview/cloudflare'||!SHA40.test(grant.sourceCommit??'')||
-  !Number.isInteger(grant.maxTasks)||grant.maxTasks<1||grant.maxTasks>300||
+  !Number.isInteger(grant.maxTasks)||grant.maxTasks<1||grant.maxTasks>1000||
   !Number.isSafeInteger(grant.firstAssignmentId)||grant.firstAssignmentId<8000||
   grant.firstAssignmentId+grant.maxTasks-1>999999999999)fail();
  if(!Array.isArray(grant.allowedPaths)||grant.allowedPaths.length<1||
