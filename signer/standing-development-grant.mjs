@@ -1,7 +1,5 @@
 import {createPrivateKey,sign} from 'node:crypto';
-import {readFileSync} from 'node:fs';
-
-const EXPECTED=JSON.parse(readFileSync(new URL('../policies/mike-private-visual-v2.request.json',import.meta.url),'utf8'));
+const EXPECTED={version:2,grantId:'mike-private-visual-v2',repository:'AlphaActivities/aksarbenlocksmiths',client:'mike',batchId:'002',allowedPaths:['src/admin/main.tsx','src/admin/admin.css'],allowedModes:['scoped-ai-multi','approved-edits'],maxTasks:300,issuedAt:'2026-12-07T00:00:00.000Z',expiresAt:'2027-12-07T00:00:00.000Z',rules:{additionalSpend:0,productionAllowed:false,noLiveCustomerDataWrites:true,stagingOnlyAfterTests:true,stopOnUnverifiedFailure:true,autonomousExecutionRequired:true}};
 function canonical(o){
  if(Array.isArray(o))return o.map(canonical);
  if(o&&typeof o==='object')return Object.fromEntries(Object.keys(o).sort().map(k=>[k,canonical(o[k])]));
