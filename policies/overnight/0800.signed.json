@@ -1,0 +1,34 @@
+{
+  "grant": {
+    "version": 3,
+    "grantId": "mike-overnight-0800",
+    "repository": "AlphaActivities/aksarbenlocksmiths",
+    "client": "mike",
+    "batchId": "0800",
+    "allowedPaths": [
+      "src/admin/admin.css"
+    ],
+    "allowedModes": [
+      "approved-edits"
+    ],
+    "maxTasks": 1,
+    "firstAssignmentId": 8018,
+    "sourceRef": "preview/cloudflare",
+    "sourceCommit": "61a05e351c739933f35bf91bd21533b20cedf89f",
+    "issuedAt": "2026-12-08T05:40:00.000Z",
+    "expiresAt": "2026-12-10T05:40:00.000Z",
+    "window": {
+      "startsAt": "2026-12-08T06:00:00.000Z",
+      "endsAt": "2026-12-08T20:00:00.000Z"
+    },
+    "rules": {
+      "additionalSpend": 0,
+      "productionAllowed": false,
+      "noLiveCustomerDataWrites": true,
+      "stagingOnlyAfterTests": true,
+      "stopOnUnverifiedFailure": true,
+      "autonomousExecutionRequired": true
+    }
+  },
+  "signature": "U4gw01d6sFbARgP9IPqlJJQzWZnhj7ubT3uN4CyYh3NYmcfrOWnU+cPjbfyTAnYs/mBYbzowRtg8ebqGvhoqBA=="
+}
