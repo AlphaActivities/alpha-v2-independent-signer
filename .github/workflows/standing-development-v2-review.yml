@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - review/standing-development-v2
+      - review/fix-protected-grant-publisher
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,4 +19,4 @@ jobs:
         with:
           node-version: '22'
       - name: Check standing scope and unsigned synthetic signature
-        run: node --test signer/standing-development-grant.test.mjs
+        run: node --test signer/standing-development-grant.test.mjs signer/standing-publisher-policy.test.mjs
