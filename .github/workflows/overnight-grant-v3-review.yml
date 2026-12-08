@@ -6,6 +6,8 @@ on:
     paths:
       - signer/overnight-grant-v3.mjs
       - signer/overnight-grant-v3.test.mjs
+      - signer/solo-owner-approval.mjs
+      - signer/solo-owner-approval.test.mjs
       - signer/overnight-grant-v3-workflow.test.mjs
       - .github/workflows/protected-overnight-v3-signing.yml
       - .github/workflows/overnight-grant-v3-review.yml
@@ -27,7 +29,7 @@ jobs:
       - name: Verify signer v3 request policy without protected key
         run: |
           node --check signer/overnight-grant-v3.mjs
-          node --test signer/overnight-grant-v3.test.mjs signer/overnight-grant-v3-workflow.test.mjs
+          node --test signer/overnight-grant-v3.test.mjs signer/overnight-grant-v3-workflow.test.mjs signer/solo-owner-approval.test.mjs
       - name: Summarize isolated dry run
         run: |
           echo 'No protected signing secret used, no grant published and no Cloudflare or Supabase privileges modified.' >> "$GITHUB_STEP_SUMMARY"
