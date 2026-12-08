@@ -64,12 +64,19 @@ test('approval cannot expand staged client scope, spending, or files',()=>{
   f=>f.grant.rules.productionAllowed=true,
   f=>f.grant.rules.additionalSpend=1,
   f=>f.grant.allowedPaths.push('.env'),
-  f=>f.grant.maxTasks=301
+  f=>f.grant.maxTasks=1001
  ]){
   const f=fixture();mutate(f);
   assert.throws(()=>assertSoloOwnerApprovalEvidence(f),
    /not verified|outside separately approved scope/);
  }
+});
+test('1,000 assignments still require the same exact protected owner approval',()=>{
+ const f=fixture();
+ f.grant.maxTasks=1000;
+ assert.equal(assertSoloOwnerApprovalEvidence(f).approved,true);
+ f.approvals[0].environments[0].can_admins_bypass=true;
+ assert.throws(()=>assertSoloOwnerApprovalEvidence(f),/not verified/);
 });
 test('lack of trusted run identity is not an owner approval',()=>{
  for(const empty of [{},{run:{id:47999900000}},{approvals:[]}])
