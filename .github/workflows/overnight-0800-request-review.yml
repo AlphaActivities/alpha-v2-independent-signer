@@ -1,0 +1,36 @@
+name: Mike 8018 protected request offline review
+on:
+  push:
+    branches:
+      - review/mike-0800-8018-signer-request
+    paths:
+      - policies/overnight/0800.request.json
+      - signer/overnight-0800-request.test.mjs
+      - signer/overnight-grant-v3.mjs
+      - .github/workflows/overnight-0800-request-review.yml
+  pull_request:
+    paths:
+      - policies/overnight/0800.request.json
+      - signer/overnight-0800-request.test.mjs
+      - .github/workflows/overnight-0800-request-review.yml
+permissions:
+  contents: read
+jobs:
+  unsigned-request:
+    if: github.repository == 'AlphaActivities/alpha-v2-independent-signer'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate request and signer policy without private key
+        run: |
+          node --check signer/overnight-grant-v3.mjs
+          node --test signer/overnight-grant-v3.test.mjs signer/overnight-0800-request.test.mjs
+      - name: Record zero-authorization checkpoint
+        run: |
+          echo 'Review only. No signature created, no protected owner approval, no database registration, no workflow dispatch, no Cloudflare or Netlify deployment.' >> "$GITHUB_STEP_SUMMARY"
