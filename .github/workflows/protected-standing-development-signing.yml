@@ -1,0 +1,54 @@
+name: Protected standing visual development delegation v2
+on:
+  push:
+    branches: [main]
+    paths:
+      - policies/mike-private-visual-v2.request.json
+      - signer/standing-development-grant.mjs
+      - signer/standing-development-grant.test.mjs
+      - .github/workflows/protected-standing-development-signing.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sign:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: alpha-v2-signing
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate least privilege standing scope
+        run: node --test signer/standing-development-grant.test.mjs
+      - name: Sign and verify private preview authority
+        env:
+          SIGNER_PRIVATE_KEY: ${{ secrets.ALPHA_V2_SIGNING_PRIVATE_KEY }}
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync,appendFileSync} from 'node:fs';
+          import {createHash,createPrivateKey,createPublicKey,verify} from 'node:crypto';
+          import {assertDevelopmentGrantRequest,signDevelopmentGrant} from './signer/standing-development-grant.mjs';
+          const grant=JSON.parse(readFileSync('policies/mike-private-visual-v2.request.json','utf8'));
+          const ledger=JSON.parse(readFileSync('policies/revocations.json','utf8'));
+          assertDevelopmentGrantRequest(grant);
+          assert(ledger.version===1&&Array.isArray(ledger.revokedIds)&&!ledger.revokedIds.includes(grant.grantId),'Grant already revoked');
+          const pem=process.env.SIGNER_PRIVATE_KEY;
+          delete process.env.SIGNER_PRIVATE_KEY;
+          assert.ok(pem,'Protected signing key unavailable');
+          const key=createPrivateKey(pem);
+          const publicKey=createPublicKey(key);
+          assert.equal(createHash('sha256').update(publicKey.export({type:'spki',format:'der'})).digest('hex'),'5bfdd281d8f1eefb0431ac10db3c0a27ffaaa991bf20853a0e62ecae179865aa');
+          const entry=signDevelopmentGrant(grant,key);
+          assert(verify(null,Buffer.from(JSON.stringify(['alpha-v2-standing-development',2,grant])),publicKey,Buffer.from(entry.signature,'base64')));
+          writeFileSync('standing-development-v2-signed.json',JSON.stringify(entry,null,2)+'\n',{mode:0o600});
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Protected standing visual delegation verified, only Mike private UI, no spending, production or customer-data writes.\n');
+          NODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alpha-v2-standing-visual-v2
+          path: standing-development-v2-signed.json
+          retention-days: 7
+          if-no-files-found: error
