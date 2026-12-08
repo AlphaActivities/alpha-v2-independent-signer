@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
 const wf=readFileSync(new URL('../.github/workflows/protected-overnight-v3-signing.yml',import.meta.url),'utf8');
 test('protected signer can run only after approved main request',()=>{
  assert(wf.includes("if: github.ref == 'refs/heads/main'"));
@@ -26,4 +27,27 @@ test('signer environment secret is used only in protected sign job',()=>{
  const signing=wf.slice(signed,published),publication=wf.slice(published);
  assert(signing.includes('ALPHA_V2_SIGNING_PRIVATE_KEY'));
  assert(!publication.includes('ALPHA_V2_SIGNING_PRIVATE_KEY'));
+});
+
+test('a sole owner GitHub environment approval is verified before loading the signer secret',()=>{
+ const check=wf.indexOf('      - name: Verify protected solo owner environment review');
+ const sign=wf.indexOf('      - name: Sign exact reviewed main request');
+ assert(check>=0&&sign>check);
+ const protectedReview=wf.slice(check,sign);
+ assert(protectedReview.includes("'/approvals'"));
+ assert(protectedReview.includes('assertSoloOwnerApprovalEvidence'));
+ assert(protectedReview.includes("GH_TOKEN: ${{ github.token }}"));
+ assert(!protectedReview.includes('SIGNER_PRIVATE_KEY'));
+ assert(wf.slice(wf.indexOf('  sign:'),check).includes('actions: read'));
+});
+test('all protected workflow inline Node scripts parse as ES modules',()=>{
+ const blocks=[...wf.matchAll(/node --input-type=module <<'NODE'\n([\s\S]*?)\n\s+NODE/g)];
+ assert.equal(blocks.length,3);
+ for(const match of blocks){
+  const source=match[1].split('\n').map(s=>s.replace(/^          /,'')).join('\n');
+  const result=spawnSync(process.execPath,['--input-type=module','--check'],{
+   input:source,encoding:'utf8'
+  });
+  assert.equal(result.status,0,result.stderr);
+ }
 });
