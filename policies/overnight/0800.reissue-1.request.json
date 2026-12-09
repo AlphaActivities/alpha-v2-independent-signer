@@ -36,5 +36,6 @@
     "stagingOnlyAfterTests": true,
     "stopOnUnverifiedFailure": true,
     "autonomousExecutionRequired": true
-  }
+  },
+  "manifestDigest": "78851cb53b64ae7093ffbac11a244028621caea358011f0b9e5f22992485e5b9"
 }
