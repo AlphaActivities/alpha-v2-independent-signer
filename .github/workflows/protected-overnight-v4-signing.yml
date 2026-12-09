@@ -82,7 +82,7 @@ jobs:
           const pinned='5bfdd281d8f1eefb0431ac10db3c0a27ffaaa991bf20853a0e62ecae179865aa';
           assert.equal(createHash('sha256').update(publicKey.export({type:'spki',format:'der'})).digest('hex'),pinned);
           const entry=signOvernightGrantV4(grant,privateKey);
-          assert(verify(null,Buffer.from(JSON.stringify(['alpha-v2-overnight',3,entry.grant])),
+          assert(verify(null,Buffer.from(JSON.stringify(['alpha-v2-overnight',4,entry.grant])),
             publicKey,Buffer.from(entry.signature,'base64')),'Overnight grant signature invalid');
           writeFileSync('overnight-v4.signed.json',JSON.stringify(entry,null,2)+'\n',{mode:0o600});
           writeFileSync('overnight-v4.public.pem',publicKey.export({type:'spki',format:'pem'}));
@@ -128,7 +128,7 @@ jobs:
           const key=createPublicKey(readFileSync('overnight-v4.public.pem','utf8'));
           assert.equal(createHash('sha256').update(key.export({type:'spki',format:'der'})).digest('hex'),
            '5bfdd281d8f1eefb0431ac10db3c0a27ffaaa991bf20853a0e62ecae179865aa');
-          assert(verify(null,Buffer.from(JSON.stringify(['alpha-v2-overnight',3,entry.grant])),
+          assert(verify(null,Buffer.from(JSON.stringify(['alpha-v2-overnight',4,entry.grant])),
            key,Buffer.from(entry.signature,'base64')));
           const ledger=JSON.parse(readFileSync('policies/revocations.json','utf8'));
           assert(ledger.version===1&&!ledger.revokedIds.includes(entry.grant.grantId));
