@@ -2,12 +2,13 @@ import {createPrivateKey,sign} from 'node:crypto';
 
 // Separate exact one-assignment reauthorization. Never replaces the original
 // immutable 0800 v3 grant or changes its signature domain.
-const SHA40=/^[a-f0-9]{40}$/;
+const SHA40=/^[a-f0-9]{40}$/,SHA64=/^[a-f0-9]{64}$/;
 const ISO=/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 const keys=(x,expected)=>x&&typeof x==='object'&&!Array.isArray(x)&&
  Object.keys(x).sort().join('|')===expected.slice().sort().join('|');
 const reject=()=>{throw Error('Overnight v4 reauthorization outside protected scope')};
 const source='94ec26a7f0536afd42c9a94df73162225de783b5';
+const manifestDigest='78851cb53b64ae7093ffbac11a244028621caea358011f0b9e5f22992485e5b9';
 const workerVersion='85c2897e-33e2-40ca-900c-b820b4cdaa9c';
 export const v4RequestPath='policies/overnight/0800.reissue-1.request.json';
 export const v4SignedPath='policies/overnight/0800.reissue-1.signed.json';
@@ -15,12 +16,13 @@ export const v4SignedPath='policies/overnight/0800.reissue-1.signed.json';
 export function assertOvernightGrantV4(g) {
  if(!keys(g,['version','grantId','reapprovalOf','repository','client','batchId',
   'allowedPaths','allowedModes','maxTasks','firstAssignmentId','sourceRef',
-  'sourceCommit','issuedAt','expiresAt','window','verification','rules']))reject();
+  'sourceCommit','manifestDigest','issuedAt','expiresAt','window','verification','rules']))reject();
  if(g.version!==4||g.grantId!=='mike-overnight-0800-reissue-1'||
   g.reapprovalOf!=='mike-overnight-0800'||g.repository!=='AlphaActivities/aksarbenlocksmiths'||
   g.client!=='mike'||g.batchId!=='0800'||g.maxTasks!==1||
   g.firstAssignmentId!==8018||g.sourceRef!=='preview/cloudflare'||
   !SHA40.test(g.sourceCommit??'')||g.sourceCommit!==source||
+  !SHA64.test(g.manifestDigest??'')||g.manifestDigest!==manifestDigest||
   !Array.isArray(g.allowedPaths)||g.allowedPaths.length!==1||
   g.allowedPaths[0]!=='src/admin/admin.css'||
   !Array.isArray(g.allowedModes)||g.allowedModes.length!==1||
