@@ -31,6 +31,7 @@ for(const [label,change] of Object.entries({
  extraTask:g=>g.maxTasks=2,
  otherAssignment:g=>g.firstAssignmentId=8019,
  wrongCommit:g=>g.sourceCommit='a'.repeat(40),
+ wrongManifest:g=>g.manifestDigest='0'.repeat(64),
  wrongVersion:g=>g.verification.sourceWorkerVersion='a'.repeat(8)+'-aaaa-aaaa-aaaa-'+'a'.repeat(12),
  liveCustomer:g=>g.verification.dataMode='live-customer',
  ownerCookie:g=>g.verification.method='owner-session-cookie',
