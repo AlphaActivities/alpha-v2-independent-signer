@@ -1,0 +1,40 @@
+{
+  "version": 4,
+  "grantId": "mike-overnight-0800-reissue-1",
+  "reapprovalOf": "mike-overnight-0800",
+  "repository": "AlphaActivities/aksarbenlocksmiths",
+  "client": "mike",
+  "batchId": "0800",
+  "allowedPaths": [
+    "src/admin/admin.css"
+  ],
+  "allowedModes": [
+    "approved-edits"
+  ],
+  "maxTasks": 1,
+  "firstAssignmentId": 8018,
+  "sourceRef": "preview/cloudflare",
+  "sourceCommit": "94ec26a7f0536afd42c9a94df73162225de783b5",
+  "issuedAt": "2026-12-09T01:30:00.000Z",
+  "expiresAt": "2026-12-11T01:30:00.000Z",
+  "window": {
+    "startsAt": "2026-12-09T02:00:00.000Z",
+    "endsAt": "2026-12-09T18:00:00.000Z"
+  },
+  "verification": {
+    "method": "private-worker-service-assets-v1",
+    "target": "aksarben-admin-review",
+    "entrypoint": "PrivateVisualAssets",
+    "dataMode": "synthetic-queue",
+    "evidenceKind": "alpha-v2-service-bound-staging-visual",
+    "sourceWorkerVersion": "85c2897e-33e2-40ca-900c-b820b4cdaa9c"
+  },
+  "rules": {
+    "additionalSpend": 0,
+    "productionAllowed": false,
+    "noLiveCustomerDataWrites": true,
+    "stagingOnlyAfterTests": true,
+    "stopOnUnverifiedFailure": true,
+    "autonomousExecutionRequired": true
+  }
+}
