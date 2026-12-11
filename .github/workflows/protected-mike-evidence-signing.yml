@@ -1,0 +1,69 @@
+name: Protected Mike private evidence standing grant
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: protected-mike-evidence-signing
+  cancel-in-progress: false
+jobs:
+  sign:
+    if: github.repository == 'AlphaActivities/alpha-v2-independent-signer' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: alpha-v2-signing
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify exact independently accepted candidate jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo=AlphaActivities/aksarbenlocksmiths
+          run=48824302190
+          gh api "repos/$repo/actions/runs/$run" --jq '[.head_sha,.workflow_id,.event,.conclusion] | @tsv' > "$RUNNER_TEMP/run"
+          test "$(cat "$RUNNER_TEMP/run")" = "$(printf '90a70000105221104260ebad0c9d0154afaffb0d\t449334597\tpull_request\tsuccess')"
+          gh api "repos/$repo/actions/runs/$run/jobs?per_page=100" --jq '.jobs[] | select(.conclusion=="success") | .name' > "$RUNNER_TEMP/jobs"
+          grep -Fx 'verify-mike-candidates (8019, d39a24009d420f00e1d9bc6b0715f4a326a32069)' "$RUNNER_TEMP/jobs"
+          grep -Fx 'verify-mike-candidates (8020, 241564f990cfaf22e3fc618830895aa76114dc46)' "$RUNNER_TEMP/jobs"
+      - name: Sign exact Mike private staging plans
+        env:
+          SIGNER_PRIVATE_KEY: ${{ secrets.ALPHA_V2_SIGNING_PRIVATE_KEY }}
+        run: node signer/mike-evidence-grant.mjs sign
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mike-staging-evidence-v1-signed
+          path: mike-staging-evidence-v1.signed.json
+          retention-days: 7
+          if-no-files-found: error
+  publish:
+    needs: sign
+    if: github.repository == 'AlphaActivities/alpha-v2-independent-signer' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/download-artifact@v4
+        with:
+          name: mike-staging-evidence-v1-signed
+      - name: Verify signature and propose publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node signer/mike-evidence-grant.mjs verify
+          test ! -e policies/mike-staging-evidence-v1.signed.json
+          cp mike-staging-evidence-v1.signed.json policies/
+          branch="publish/mike-staging-evidence-$GITHUB_RUN_ID"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git add policies/mike-staging-evidence-v1.signed.json
+          git commit -m 'Publish protected Mike private staging evidence grant'
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" --title 'Publish signed Mike 8019 and 8020 grant' --body 'Protected signature and exact reviewed candidate acceptance verified. Publication requires PR review.'

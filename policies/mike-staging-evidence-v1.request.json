@@ -1,0 +1,23 @@
+{
+  "kind": "alpha-v2-mike-staging-evidence-v1",
+  "client": "mike",
+  "repository": "AlphaActivities/aksarbenlocksmiths",
+  "branch": "preview/cloudflare",
+  "productionAllowed": false,
+  "customerDataAccess": false,
+  "additionalSpendCents": 0,
+  "plans": [
+    {
+      "assignmentId": "8019",
+      "before": {"commit": "5881856e33b53e849c36d0ba1b9c598ed49f4388", "version": "299e989c-7101-4cc1-821a-489c1d0f9954"},
+      "candidateSha": "d39a24009d420f00e1d9bc6b0715f4a326a32069",
+      "browserRunId": 48824302190
+    },
+    {
+      "assignmentId": "8020",
+      "before": {"commit": "d39a24009d420f00e1d9bc6b0715f4a326a32069", "predecessorAssignmentId": "8019"},
+      "candidateSha": "241564f990cfaf22e3fc618830895aa76114dc46",
+      "browserRunId": 48824302190
+    }
+  ]
+}
