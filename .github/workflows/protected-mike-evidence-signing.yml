@@ -1,13 +1,41 @@
 name: Protected Mike private evidence standing grant
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['policies/mike-staging-evidence.queue-20261212.json']
 permissions:
   contents: read
 concurrency:
   group: protected-mike-evidence-signing
   cancel-in-progress: false
 jobs:
+  queue_guard:
+    if: github.repository == 'AlphaActivities/alpha-v2-independent-signer' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Accept manual dispatch or the addition of the one-time reviewed marker
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then exit 0; fi
+          test "$GITHUB_EVENT_NAME" = push
+          before="$(jq -er .before "$GITHUB_EVENT_PATH")"
+          [[ "$before" =~ ^[0-9a-f]{40}$ ]]
+          git cat-file -e "$before^{commit}"
+          marker='policies/mike-staging-evidence.queue-20261212.json'
+          if git cat-file -e "$before:$marker" 2>/dev/null; then
+            echo "Queue marker already existed. Refusing a second automatic dispatch."
+            exit 1
+          fi
+          test "$(git diff --name-status "$before" HEAD -- "$marker")" = "$(printf 'A\t%s' "$marker")"
+          jq -e '.request == "mike-staging-evidence-v1" and .assignmentIds == ["8019","8020"] and .reviewedEngine == "ba28f5e8092f221f8c671899631cd4e7e3aa8bfb" and .dormantRunner == "64d37387-e43c-4884-8b81-1747bd8e58be" and .executionGate == "off" and .purpose == "queue protected approval only"' "$marker" >/dev/null
   sign:
+    needs: queue_guard
     if: github.repository == 'AlphaActivities/alpha-v2-independent-signer' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5

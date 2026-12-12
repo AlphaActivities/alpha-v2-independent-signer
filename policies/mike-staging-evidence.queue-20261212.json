@@ -1,0 +1,11 @@
+{
+  "request": "mike-staging-evidence-v1",
+  "assignmentIds": [
+    "8019",
+    "8020"
+  ],
+  "reviewedEngine": "ba28f5e8092f221f8c671899631cd4e7e3aa8bfb",
+  "dormantRunner": "64d37387-e43c-4884-8b81-1747bd8e58be",
+  "executionGate": "off",
+  "purpose": "queue protected approval only"
+}
