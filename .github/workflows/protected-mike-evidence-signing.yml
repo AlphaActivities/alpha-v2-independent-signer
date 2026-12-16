@@ -85,7 +85,11 @@ jobs:
         run: |
           set -euo pipefail
           node signer/mike-evidence-grant.mjs verify
-          test ! -e policies/mike-staging-evidence-v1.signed.json
+          # Replace only the exact predecessor checked out when this run began.
+          git fetch origin main
+          old=policies/mike-staging-evidence-v1.signed.json
+          test "$(git rev-parse "HEAD:$old")" = "$(git rev-parse "origin/main:$old")"
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; const grant = path => JSON.parse(Buffer.from(JSON.parse(readFileSync(path)).manifest, "base64")); const prior = grant(process.argv[1]); const next = grant(process.argv[2]); if (!Number.isSafeInteger(prior.expiresAt) || prior.expiresAt > next.validFrom || prior.grantId === next.grantId) process.exit(1);' "$old" mike-staging-evidence-v1.signed.json
           cp mike-staging-evidence-v1.signed.json policies/
           branch="publish/mike-staging-evidence-$GITHUB_RUN_ID"
           git config user.name 'github-actions[bot]'
