@@ -1,0 +1,98 @@
+name: Protected Mike owner policy decision
+on:
+  workflow_dispatch:
+    inputs:
+      reviewed_commit:
+        description: Exact reviewed engine commit SHA
+        required: true
+        type: string
+      migration_digest:
+        description: SHA256 of exact two-file storage migration bundle
+        required: true
+        type: string
+      checks_json:
+        description: JSON array of nine exact machine workflow references
+        required: true
+        type: string
+      fresh_baseline:
+        description: Explicit owner decision, not execution permission
+        required: true
+        type: choice
+        options:
+          - DENY
+          - APPROVE FRESH BASELINE 8019
+        default: DENY
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: protected-mike-owner-policy
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: github.repository == 'AlphaActivities/alpha-v2-independent-signer' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.actor_id == '208182325' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node --test signer/mike-owner-policy.test.mjs
+      - name: Verify exact engine checks and show approval comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node signer/mike-owner-policy.mjs preflight
+  sign:
+    needs: preflight
+    if: github.repository == 'AlphaActivities/alpha-v2-independent-signer' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.actor_id == '208182325' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: alpha-v2-signing
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify exact approval and recheck machine evidence before signing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNER_PRIVATE_KEY: ${{ secrets.ALPHA_V2_SIGNING_PRIVATE_KEY }}
+        run: node signer/mike-owner-policy.mjs sign
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mike-owner-policy-v1-signed
+          path: mike-owner-policy-v1.signed.json
+          retention-days: 7
+          if-no-files-found: error
+  propose-publication:
+    needs: sign
+    if: github.repository == 'AlphaActivities/alpha-v2-independent-signer' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.actor_id == '208182325' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/download-artifact@v4
+        with:
+          name: mike-owner-policy-v1-signed
+      - name: Verify exact decision and propose first publication, never merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node signer/mike-owner-policy.mjs verify
+          git fetch origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          target=policies/mike-owner-policy-v1.signed.json
+          test ! -e "$target"
+          cp mike-owner-policy-v1.signed.json "$target"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          branch="publish/mike-owner-policy-$GITHUB_RUN_ID"
+          git switch -c "$branch"
+          git add "$target"
+          git commit -m 'Propose protected owner policy, not execution approval'
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" --title 'Publish signed Mike 8019 owner policy' --body 'Owner authorization only, no execution. Review exact signature and scope before merge.'
