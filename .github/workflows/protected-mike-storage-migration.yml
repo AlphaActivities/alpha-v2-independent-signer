@@ -1,0 +1,85 @@
+name: Protected Mike 8019 storage migration decision
+on:
+  workflow_dispatch:
+    inputs:
+      decision:
+        description: Exact three private storage policies only, not assignment execution
+        required: true
+        type: choice
+        options:
+          - DENY
+          - APPROVE EXACT MIKE 8019 STORAGE MIGRATION
+        default: DENY
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: protected-mike-8019-storage-migration
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: github.repository == 'AlphaActivities/alpha-v2-independent-signer' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.actor_id == '208182325' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node --test signer/mike-owner-policy-v2.test.mjs signer/mike-storage-migration-permit.test.mjs
+      - name: Verify exact policy, migration package and machine checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node signer/mike-storage-migration-permit.mjs preflight
+  sign:
+    needs: preflight
+    if: github.repository == 'AlphaActivities/alpha-v2-independent-signer' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.actor_id == '208182325' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: alpha-v2-signing
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Require exact protected owner comment before signing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNER_PRIVATE_KEY: ${{ secrets.ALPHA_V2_SIGNING_PRIVATE_KEY }}
+        run: node signer/mike-storage-migration-permit.mjs sign
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mike-8019-storage-migration-signed
+          path: mike-8019-storage-migration.signed.json
+          retention-days: 7
+          if-no-files-found: error
+  prepare-publication:
+    needs: sign
+    if: github.repository == 'AlphaActivities/alpha-v2-independent-signer' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.actor_id == '208182325' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/download-artifact@v4
+        with:
+          name: mike-8019-storage-migration-signed
+      - name: Verify signed permit and propose publication only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node signer/mike-storage-migration-permit.mjs verify
+          git fetch origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          target=policies/mike-8019-storage-migration.signed.json
+          test ! -e "$target"
+          cp mike-8019-storage-migration.signed.json "$target"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          branch="publish/mike-8019-storage-migration-$GITHUB_RUN_ID"
+          git switch -c "$branch"
+          git add "$target"
+          git commit -m 'Propose one-time Mike 8019 private storage migration permit'
+          git push origin "$branch"
+          printf '\nPublication branch: %s\n\nCreate a PR into main and independently verify signed permit. No SQL or assignment execution has occurred.\n' "$branch" >> "$GITHUB_STEP_SUMMARY"
