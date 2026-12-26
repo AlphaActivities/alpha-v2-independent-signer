@@ -38,12 +38,13 @@ export async function verifyNoPriorLiveSigning(api,decision){
  if(current?.repository?.full_name!==repo||current.workflow_id!==w.id||current.path!==workflow||current.head_sha!==decision.signerSourceCommit||current.head_branch!=='main'||current.event!=='workflow_dispatch'||current.run_attempt!==1||current.actor?.id!==owner||current.triggering_actor?.id!==owner||current.status!=='in_progress')fail('Exact active owner run mismatch');
  for(const r of runs.workflow_runs){
   if(r.id===decision.protectedApprovalRunId)continue;
-  if(r.status!=='completed'||!positive(r.id)||!positive(r.run_attempt))fail('Another live signing request remains unresolved');
+  if(r.status!=='completed'||!positive(r.id)||!positive(r.run_attempt)||r.repository?.full_name!==repo||r.workflow_id!==w.id||r.path!==workflow||r.head_sha!==decision.signerSourceCommit||r.head_branch!=='main'||r.event!=='workflow_dispatch'||r.actor?.id!==owner||r.triggering_actor?.id!==owner)fail('Another live signing request or historical source remains unresolved');
   // A formerly started sign job is ambiguous (even if upload/publication failed). Require a separately reviewed renewal rather than sign twice.
   if(r.run_attempt>10)fail('Too many historical attempts to establish complete signing history');
   for(let attempt=1;attempt<=r.run_attempt;attempt++){
    const j=await api('repos/'+repo+'/actions/runs/'+r.id+'/attempts/'+attempt+'/jobs?per_page=100');
-   if(!Array.isArray(j?.jobs)||j.total_count!==j.jobs.length||j.total_count>100||j.jobs.length===0||new Set(j.jobs.map(x=>x.name)).size!==j.jobs.length||j.jobs.some(x=>x.run_id!==r.id||x.status!=='completed'||(x.name==='sign'&&x.conclusion!=='skipped'))||!j.jobs.some(x=>['preflight','disabled'].includes(x.name)))fail('Historical signing attempt must be independently reconciled');
+   const names=Array.isArray(j?.jobs)?j.jobs.map(x=>x.name).sort().join(','):'';
+   if(!Array.isArray(j?.jobs)||j.total_count!==j.jobs.length||!(names==='disabled'||names==='preflight,prepare-publication,sign')||j.jobs.some(x=>x.run_id!==r.id||x.status!=='completed'||(x.name==='sign'&&x.conclusion!=='skipped')))fail('Historical signing attempt must be independently reconciled');
   }
  }
 }

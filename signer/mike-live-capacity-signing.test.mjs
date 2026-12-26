@@ -13,8 +13,8 @@ function fixture(p){
  if(p.includes('/contents/policies?'))return [{path:'policies/revocations.json'}];
  if(p.includes('/git/matching-refs/'))return [];
  if(p.endsWith('/actions/workflows/protected-mike-dormant-capacity-install.yml'))return {id:543,path:'.github/workflows/protected-mike-dormant-capacity-install.yml',state:'active'};
- if(p.includes('/actions/workflows/543/runs?'))return {total_count:2,workflow_runs:[{id,status:'in_progress',run_attempt:1,repository:{full_name:'AlphaActivities/alpha-v2-independent-signer'},workflow_id:543,path:'.github/workflows/protected-mike-dormant-capacity-install.yml',head_sha:source,head_branch:'main',event:'workflow_dispatch',actor:{id:owner},triggering_actor:{id:owner}},{id:12344,status:'completed',run_attempt:2}]};
- if(p.includes('/jobs?'))return {total_count:2,jobs:[{name:'preflight',conclusion:'failure',run_id:12344,status:'completed'},{name:'sign',conclusion:'skipped',run_id:12344,status:'completed'}]};
+ if(p.includes('/actions/workflows/543/runs?'))return {total_count:2,workflow_runs:[{id,status:'in_progress',run_attempt:1,repository:{full_name:'AlphaActivities/alpha-v2-independent-signer'},workflow_id:543,path:'.github/workflows/protected-mike-dormant-capacity-install.yml',head_sha:source,head_branch:'main',event:'workflow_dispatch',actor:{id:owner},triggering_actor:{id:owner}},{id:12344,status:'completed',run_attempt:2,repository:{full_name:'AlphaActivities/alpha-v2-independent-signer'},workflow_id:543,path:'.github/workflows/protected-mike-dormant-capacity-install.yml',head_sha:source,head_branch:'main',event:'workflow_dispatch',actor:{id:owner},triggering_actor:{id:owner}}]};
+ if(p.includes('/jobs?'))return {total_count:3,jobs:[{name:'preflight',conclusion:'failure',run_id:12344,status:'completed'},{name:'sign',conclusion:'skipped',run_id:12344,status:'completed'},{name:'prepare-publication',conclusion:'skipped',run_id:12344,status:'completed'}]};
  throw Error('Unexpected fixture path '+p);
 }
 test('exact owner-only main-only signing environment',async()=>verifySigningEnvironment(async p=>fixture(p)));
@@ -31,7 +31,9 @@ for(const [label,mutate] of [
  ['unresolved prior run',(p,r)=>p.includes('/workflows/543/runs?')?{...r,workflow_runs:[r.workflow_runs[0],{...r.workflow_runs[1],status:'in_progress'}]}:r],
  ['wrong current actor',(p,r)=>p.includes('/workflows/543/runs?')?{...r,workflow_runs:[{...r.workflow_runs[0],actor:{id:1}},r.workflow_runs[1]]}:r],
  ['ambiguous earlier jobs',(p,r)=>p.includes('/attempts/1/jobs?')?{...r,total_count:0,jobs:[]}:r],
- ['historical first attempt signed despite skipped later attempt',(p,r)=>p.includes('/attempts/1/jobs?')?{...r,jobs:[r.jobs[0],{name:'sign',conclusion:'failure',run_id:12344,status:'completed'}]}:r],
+ ['unknown historical source',(p,r)=>p.includes('/workflows/543/runs?')?{...r,workflow_runs:[r.workflow_runs[0],{...r.workflow_runs[1],head_sha:'f'.repeat(40)}]}:r],
+ ['unknown historical job',(p,r)=>p.includes('/attempts/1/jobs?')?{...r,total_count:4,jobs:[...r.jobs,{name:'other',status:'completed',run_id:12344}]}:r],
+ ['historical first attempt signed despite skipped later attempt',(p,r)=>p.includes('/attempts/1/jobs?')?{...r,jobs:[r.jobs[0],{name:'sign',conclusion:'failure',run_id:12344,status:'completed'},r.jobs[2]]}:r],
  ])test('signing replay protection rejects '+label,async()=>assert.rejects(()=>verifyNoPriorLiveSigning(async p=>mutate(p,fixture(p)),decision)));
 test('ephemeral signer validates exact package, refuses wrong production key',()=>{
  const a=signLiveCapacityInstall(decision,pem,opts);
