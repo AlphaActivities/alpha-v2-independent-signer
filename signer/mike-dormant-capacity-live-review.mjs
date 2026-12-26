@@ -87,3 +87,6 @@ export function composeLiveLayoutFixture(original,permitId){
  const sql=compile(original,before,receipt,permitId,digest);
  return Object.freeze({kind:mode,sql,wrapperSha256:digest,executionAuthorized:false});
 }
+
+// Static guard text for distinct v3 package review; no exposed SQL executor.
+export const capacityV3GuardText=Object.freeze({before:commonGuard(guard,identities),fixtureBefore:commonGuard(fixtureGuard,fixtureIdentities),receipt:reviewGuardParts.receipt,after:reviewGuardParts.after});

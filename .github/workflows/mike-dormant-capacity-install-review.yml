@@ -5,6 +5,7 @@ on:
       - 'signer/mike-dormant-capacity-install*'
       - 'signer/mike-dormant-capacity-wrapper*'
       - 'signer/mike-dormant-capacity-live-review*'
+      - 'signer/mike-live-capacity-*'
       - 'signer/fixtures/mike-capacity/**'
       - '.github/workflows/protected-mike-dormant-capacity-install.yml'
       - '.github/workflows/mike-dormant-capacity-install-review.yml'
@@ -22,7 +23,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test signer/mike-owner-policy-v2.test.mjs signer/mike-storage-migration-permit.test.mjs signer/mike-dormant-capacity-install.test.mjs signer/mike-dormant-capacity-wrapper.test.mjs signer/mike-dormant-capacity-live-review.test.mjs
+      - run: node --test signer/mike-owner-policy-v2.test.mjs signer/mike-storage-migration-permit.test.mjs signer/mike-dormant-capacity-install.test.mjs signer/mike-dormant-capacity-wrapper.test.mjs signer/mike-dormant-capacity-live-review.test.mjs signer/mike-live-capacity-permit.test.mjs signer/mike-live-capacity-published-review.test.mjs
 
   disposable-atomic-package:
     runs-on: ubuntu-24.04
@@ -122,3 +123,55 @@ jobs:
           test "$(psql -Atc "select count(*) from engine_v2_mike_capacity.installation_receipt where permit_id=repeat('b',64) and target='distinct-live-layout-disposable-fixture'")" = 1
           if psql -v ON_ERROR_STOP=1 -f /tmp/mike-live-layout.sql >/tmp/mike-live-replay.log 2>&1; then echo 'replay unexpectedly passed'; exit 1; fi
           grep 'capacity namespace or role collision' /tmp/mike-live-replay.log
+  disposable-v3-acl-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    services:
+      fixture:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: mike_capacity_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGDATABASE: mike_capacity_fixture
+      PGPASSWORD: fixture-only
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -f signer/fixtures/mike-capacity/disposable-v3-live-layout-fixture.sql
+          node --input-type=module <<'JS'
+          import {writeFileSync} from 'node:fs';
+          import {liveAclSql} from './signer/mike-live-capacity-acl-review.mjs';
+          writeFileSync('/tmp/mike-v3-acl.sql','SET SESSION AUTHORIZATION mike_fixture_migrator; SET search_path=pg_catalog,pg_temp;\n'+liveAclSql+';\n');
+          JS
+          export FIXTURE_ACL_DIGEST="$(psql -Atq -v ON_ERROR_STOP=1 -f /tmp/mike-v3-acl.sql)"
+          node --input-type=module <<'JS'
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import {composeV3DisposableFixture} from './signer/mike-live-capacity-permit.mjs';
+          const result=composeV3DisposableFixture(readFileSync('signer/fixtures/mike-capacity/mike-capacity-bootstrap.review.sql'),'e'.repeat(64),process.env.FIXTURE_ACL_DIGEST);
+          const session='SET SESSION AUTHORIZATION mike_fixture_migrator;\n';
+          writeFileSync('/tmp/mike-v3.sql',session+result.sql);
+          JS
+          psql -v ON_ERROR_STOP=1 -c 'alter policy alpha_v2_mike_private_bucket_read on storage.buckets using (false)'
+          if psql -v ON_ERROR_STOP=1 -f /tmp/mike-v3.sql >/tmp/mike-acl-drift.log 2>&1; then echo 'altered ACL unexpectedly passed'; exit 1; fi
+          grep 'exact live catalog ACL identity changed' /tmp/mike-acl-drift.log
+          test "$(psql -Atc "select count(*) from pg_namespace where nspname='engine_v2_mike_capacity'")" = 0
+          psql -v ON_ERROR_STOP=1 -c 'alter policy alpha_v2_mike_private_bucket_read on storage.buckets using (true)'
+          psql -v ON_ERROR_STOP=1 -f /tmp/mike-v3.sql
+          test "$(psql -Atc "select count(*) from engine_v2_mike_capacity.installation_receipt where permit_id=repeat('e',64) and target='distinct-v3-live-layout-disposable-fixture'")" = 1
+          if psql -v ON_ERROR_STOP=1 -f /tmp/mike-v3.sql >/tmp/mike-v3-replay.log 2>&1; then echo 'v3 replay unexpectedly passed'; exit 1; fi
+          grep 'capacity namespace or role collision' /tmp/mike-v3-replay.log
