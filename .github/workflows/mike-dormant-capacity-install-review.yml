@@ -59,7 +59,7 @@ jobs:
           const result=composeDisposableMigration(readFileSync('signer/fixtures/mike-capacity/mike-capacity-bootstrap.review.sql'),'a'.repeat(64));
           const session='SET SESSION AUTHORIZATION mike_fixture_migrator;\n';
           writeFileSync('/tmp/mike-valid.sql',session+result.sql);
-          writeFileSync('/tmp/mike-rollback.sql',session+result.sql.replace(/COMMIT;\n$/,"DO $$ BEGIN RAISE EXCEPTION 'forced rollback fixture'; END $$;\nCOMMIT;\n"));
+          writeFileSync('/tmp/mike-rollback.sql',session+result.sql.replace(/COMMIT;\n$/,()=>"DO $$ BEGIN RAISE EXCEPTION 'forced rollback fixture'; END $$;\nCOMMIT;\n"));
           JS
           if psql -v ON_ERROR_STOP=1 -f /tmp/mike-rollback.sql >/tmp/mike-rollback.log 2>&1; then echo 'rollback fixture unexpectedly passed'; exit 1; fi
           grep 'forced rollback fixture' /tmp/mike-rollback.log

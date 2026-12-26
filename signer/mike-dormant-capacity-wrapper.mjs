@@ -61,12 +61,12 @@ DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace n ON p.pronamespace=n.oid CROSS JOIN (VALUES ('mike_capacity_telemetry_review'),('mike_capacity_reservation_review'),('mike_capacity_accounting_review')) AS rr(name)
  WHERE n.nspname='engine_v2_mike_capacity' AND has_function_privilege(rr.name,p.oid,'EXECUTE') IS DISTINCT FROM
  CASE rr.name WHEN 'mike_capacity_telemetry_review' THEN p.proname='publish_batch' WHEN 'mike_capacity_reservation_review' THEN p.proname IN ('reserve','resume','lookup') ELSE p.proname IN ('record_terminal','settle') END) THEN RAISE EXCEPTION 'unexpected runtime function grants'; END IF;
-END $;
+END $$;
 `;
 export const wrapperSha256=sha(JSON.stringify({version:1,before,receipt,after}));
 function insertOnce(content,anchor,addition){
  if(content.split(anchor).length!==2)throw Error('Expected unique source marker');
- return content.replace(anchor,anchor+addition);
+ return content.replace(anchor,()=>anchor+addition);
 }
 export function composeDisposableMigration(original,permitId){
  if(!Buffer.isBuffer(original)||original.length!==originalBytes||sha(original)!==originalSha256||!hex.test(permitId??''))throw Error('Exact source or fixture permit mismatch');
