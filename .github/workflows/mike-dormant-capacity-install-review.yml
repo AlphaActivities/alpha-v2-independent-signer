@@ -1,0 +1,23 @@
+name: Mike dormant capacity installation permit review
+on:
+  pull_request:
+    paths:
+      - 'signer/mike-dormant-capacity-install*'
+      - 'signer/fixtures/mike-capacity/**'
+      - '.github/workflows/protected-mike-dormant-capacity-install.yml'
+      - '.github/workflows/mike-dormant-capacity-install-review.yml'
+      - 'docs/mike-dormant-capacity-install.md'
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test signer/mike-owner-policy-v2.test.mjs signer/mike-storage-migration-permit.test.mjs signer/mike-dormant-capacity-install.test.mjs
