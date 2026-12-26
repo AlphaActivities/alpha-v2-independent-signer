@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test signer/mike-owner-policy-v2.test.mjs signer/mike-storage-migration-permit.test.mjs signer/mike-dormant-capacity-install.test.mjs signer/mike-dormant-capacity-wrapper.test.mjs signer/mike-dormant-capacity-live-review.test.mjs signer/mike-live-capacity-permit.test.mjs signer/mike-live-capacity-published-review.test.mjs
+      - run: node --test signer/mike-owner-policy-v2.test.mjs signer/mike-storage-migration-permit.test.mjs signer/mike-dormant-capacity-install.test.mjs signer/mike-dormant-capacity-wrapper.test.mjs signer/mike-dormant-capacity-live-review.test.mjs signer/mike-live-capacity-permit.test.mjs signer/mike-live-capacity-published-review.test.mjs signer/mike-live-capacity-signing.test.mjs
 
   disposable-atomic-package:
     runs-on: ubuntu-24.04
