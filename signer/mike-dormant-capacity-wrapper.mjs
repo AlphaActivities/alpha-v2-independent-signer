@@ -78,3 +78,6 @@ export function composeDisposableMigration(original,permitId){
  sql=sql.slice(0,-8)+after+'COMMIT;\n';
  return Object.freeze({sql,sqlSha256:sha(sql),originalSha256,wrapperSha256,target:'disposable-fixture-only',liveExecutionAuthorized:false});
 }
+
+// Immutable guard text for the separate live review template (not an executor).
+export const reviewGuardParts=Object.freeze({before,receipt,after});

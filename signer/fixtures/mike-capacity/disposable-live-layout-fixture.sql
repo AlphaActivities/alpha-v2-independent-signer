@@ -1,0 +1,28 @@
+CREATE ROLE mike_fixture_migrator LOGIN CREATEROLE NOINHERIT;
+GRANT CREATE,TEMP ON DATABASE mike_capacity_fixture TO mike_fixture_migrator;
+CREATE SCHEMA engine_v2 AUTHORIZATION mike_fixture_migrator;
+CREATE SCHEMA storage AUTHORIZATION mike_fixture_migrator;
+SET ROLE mike_fixture_migrator;
+CREATE TABLE engine_v2.command_center_8019_execution(assignment_id text, manifest_digest text, lease uuid, signer_commit text, instance_id text);
+INSERT INTO engine_v2.command_center_8019_execution VALUES('8019','synthetic-manifest','00000000-0000-0000-0000-000000000001','synthetic-signer','synthetic-instance');
+CREATE TABLE engine_v2.command_center_8019_completion(assignment_id text,visual_evidence_digest text,receipt_key text,completed_at timestamptz);
+CREATE TABLE storage.buckets(id text,name text,public boolean);
+INSERT INTO storage.buckets VALUES('alpha-v2-mike-evidence','alpha-v2-mike-evidence',false);
+CREATE TABLE storage.objects(id uuid,bucket_id text,name text,created_at timestamptz,updated_at timestamptz,metadata jsonb);
+INSERT INTO storage.objects SELECT ('00000000-0000-0000-0000-00000000000'||i)::uuid,'alpha-v2-mike-evidence','synthetic-'||i,now(),now(),'{}' FROM generate_series(1,6) i;
+RESET ROLE;
+
+CREATE SCHEMA supabase_migrations AUTHORIZATION mike_fixture_migrator;
+SET ROLE mike_fixture_migrator;
+CREATE TABLE supabase_migrations.schema_migrations(version text,name text);
+INSERT INTO supabase_migrations.schema_migrations VALUES ('20261225024014','mike_8019_exact_private_storage_permit_b9b85ae0');
+UPDATE engine_v2.command_center_8019_execution SET manifest_digest='fixture-live-layout-manifest',instance_id='fixture-live-layout-instance';
+UPDATE storage.objects SET name='before/synthetic-live-layout/390.png',metadata='{"size":146773}' WHERE name='synthetic-1';
+CREATE POLICY alpha_v2_mike_private_bucket_read ON storage.buckets FOR SELECT USING(true);
+CREATE POLICY alpha_v2_mike_evidence_create ON storage.objects FOR INSERT WITH CHECK(true);
+CREATE POLICY alpha_v2_mike_evidence_diagnostic_create ON storage.objects FOR INSERT WITH CHECK(true);
+CREATE POLICY alpha_v2_mike_evidence_diagnostic_read ON storage.objects FOR SELECT USING(true);
+CREATE POLICY alpha_v2_mike_evidence_read ON storage.objects FOR SELECT USING(true);
+CREATE POLICY alpha_v2_mike_fresh_baseline_create ON storage.objects FOR INSERT WITH CHECK(true);
+CREATE POLICY alpha_v2_mike_fresh_baseline_read ON storage.objects FOR SELECT USING(true);
+RESET ROLE;

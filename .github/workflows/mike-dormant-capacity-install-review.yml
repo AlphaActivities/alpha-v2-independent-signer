@@ -4,6 +4,7 @@ on:
     paths:
       - 'signer/mike-dormant-capacity-install*'
       - 'signer/mike-dormant-capacity-wrapper*'
+      - 'signer/mike-dormant-capacity-live-review*'
       - 'signer/fixtures/mike-capacity/**'
       - '.github/workflows/protected-mike-dormant-capacity-install.yml'
       - '.github/workflows/mike-dormant-capacity-install-review.yml'
@@ -21,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test signer/mike-owner-policy-v2.test.mjs signer/mike-storage-migration-permit.test.mjs signer/mike-dormant-capacity-install.test.mjs signer/mike-dormant-capacity-wrapper.test.mjs
+      - run: node --test signer/mike-owner-policy-v2.test.mjs signer/mike-storage-migration-permit.test.mjs signer/mike-dormant-capacity-install.test.mjs signer/mike-dormant-capacity-wrapper.test.mjs signer/mike-dormant-capacity-live-review.test.mjs
 
   disposable-atomic-package:
     runs-on: ubuntu-24.04
@@ -71,3 +72,53 @@ jobs:
           if psql -v ON_ERROR_STOP=1 -f /tmp/mike-valid.sql >/tmp/mike-replay.log 2>&1; then echo 'replay unexpectedly passed'; exit 1; fi
           grep 'capacity namespace or role collision' /tmp/mike-replay.log
           test "$(psql -Atc "select count(*) from engine_v2_mike_capacity.installation_receipt")" = 1
+  disposable-live-layout-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    services:
+      fixture:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: mike_capacity_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGDATABASE: mike_capacity_fixture
+      PGPASSWORD: fixture-only
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -f signer/fixtures/mike-capacity/disposable-live-layout-fixture.sql
+          node --input-type=module <<'JS'
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import {composeLiveLayoutFixture} from './signer/mike-dormant-capacity-live-review.mjs';
+          const result=composeLiveLayoutFixture(readFileSync('signer/fixtures/mike-capacity/mike-capacity-bootstrap.review.sql'),'b'.repeat(64));
+          const session='SET SESSION AUTHORIZATION mike_fixture_migrator;\n';
+          writeFileSync('/tmp/mike-live-layout.sql',session+result.sql);
+          JS
+          psql -v ON_ERROR_STOP=1 -c "update engine_v2.command_center_8019_execution set manifest_digest='altered'"
+          if psql -v ON_ERROR_STOP=1 -f /tmp/mike-live-layout.sql >/tmp/mike-altered.log 2>&1; then echo 'altered manifest unexpectedly passed'; exit 1; fi
+          grep 'exact prior Mike prerequisite differs' /tmp/mike-altered.log
+          psql -v ON_ERROR_STOP=1 -c "update engine_v2.command_center_8019_execution set manifest_digest='fixture-live-layout-manifest'"
+          psql -v ON_ERROR_STOP=1 -c "delete from supabase_migrations.schema_migrations where version='20261225024014'"
+          if psql -v ON_ERROR_STOP=1 -f /tmp/mike-live-layout.sql >/tmp/mike-missing.log 2>&1; then echo 'missing prior migration unexpectedly passed'; exit 1; fi
+          grep 'exact prior Mike prerequisite differs' /tmp/mike-missing.log
+          test "$(psql -Atc "select count(*) from pg_namespace where nspname='engine_v2_mike_capacity'")" = 0
+          psql -v ON_ERROR_STOP=1 -c "insert into supabase_migrations.schema_migrations values ('20261225024014','mike_8019_exact_private_storage_permit_b9b85ae0')"
+          psql -v ON_ERROR_STOP=1 -f /tmp/mike-live-layout.sql
+          test "$(psql -Atc "select count(*) from engine_v2_mike_capacity.installation_receipt where permit_id=repeat('b',64) and target='distinct-live-layout-disposable-fixture'")" = 1
+          if psql -v ON_ERROR_STOP=1 -f /tmp/mike-live-layout.sql >/tmp/mike-live-replay.log 2>&1; then echo 'replay unexpectedly passed'; exit 1; fi
+          grep 'capacity namespace or role collision' /tmp/mike-live-replay.log
