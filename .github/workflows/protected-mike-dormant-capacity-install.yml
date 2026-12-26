@@ -1,0 +1,103 @@
+name: Protected Mike live dormant capacity installation V3
+on:
+  workflow_dispatch:
+    inputs:
+      decision:
+        description: Exact disabled installation only, not activation or assignment execution
+        required: true
+        type: choice
+        options:
+          - DENY
+          - APPROVE EXACT LIVE MIKE CAPACITY INSTALLATION V3
+        default: DENY
+      permit_id:
+        description: Fresh unique 64-character lowercase hexadecimal nonce supplied for this exact proposal
+        required: true
+        type: string
+      acl_digest:
+        description: Current independently reviewed ACL/predicate fingerprint
+        required: true
+        type: string
+        default: '09306a52b4e81365cae4ff0c8455fd9eb219e825c7e9839b6c09bda5c5bc05bc'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: protected-mike-live-capacity-install-v3
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: github.repository == 'AlphaActivities/alpha-v2-independent-signer' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.actor_id == '208182325' && github.run_attempt == '1' && inputs.decision == 'APPROVE EXACT LIVE MIKE CAPACITY INSTALLATION V3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: node --test signer/mike-owner-policy-v2.test.mjs signer/mike-storage-migration-permit.test.mjs signer/mike-dormant-capacity-install.test.mjs signer/mike-dormant-capacity-wrapper.test.mjs signer/mike-dormant-capacity-live-review.test.mjs signer/mike-live-capacity-permit.test.mjs signer/mike-live-capacity-published-review.test.mjs signer/mike-live-capacity-signing.test.mjs
+      - name: Verify exact package, signer state, environment protection and current policy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node signer/mike-live-capacity-signing.mjs preflight
+  sign:
+    needs: preflight
+    if: github.repository == 'AlphaActivities/alpha-v2-independent-signer' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.actor_id == '208182325' && github.run_attempt == '1' && inputs.decision == 'APPROVE EXACT LIVE MIKE CAPACITY INSTALLATION V3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: alpha-v2-signing
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify exact protected owner comment and sign installation-only permit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNER_PRIVATE_KEY: ${{ secrets.ALPHA_V2_SIGNING_PRIVATE_KEY }}
+        run: node signer/mike-live-capacity-signing.mjs sign
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mike-live-capacity-install-v3-signed
+          path: mike-live-capacity-install-v3.signed.json
+          retention-days: 7
+          if-no-files-found: error
+  prepare-publication:
+    needs: sign
+    if: github.repository == 'AlphaActivities/alpha-v2-independent-signer' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.actor_id == '208182325' && github.run_attempt == '1' && inputs.decision == 'APPROVE EXACT LIVE MIKE CAPACITY INSTALLATION V3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: mike-live-capacity-install-v3-signed
+      - name: Verify exact signed permit and propose publication only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node signer/mike-live-capacity-signing.mjs verify
+          git fetch origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          target=policies/mike-live-capacity-install-v3.signed.json
+          test ! -e "$target"
+          cp mike-live-capacity-install-v3.signed.json "$target"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          branch="publish/mike-live-capacity-install-v3-$GITHUB_RUN_ID"
+          git switch -c "$branch"
+          git add "$target"
+          git commit -m 'Propose one-time dormant Mike live capacity installation V3 permit'
+          git push origin "$branch"
+          printf '\nPublication branch: %s\n\nCreate a PR into main and independently verify the signed permit before any separately authorized apply. No database installation or assignment execution occurred.\n' "$branch" >> "$GITHUB_STEP_SUMMARY"
