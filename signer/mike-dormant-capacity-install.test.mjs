@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {generateKeyPairSync,createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {makeCapacityDecision,capacityApprovalComment,verifyCapacityApproval,verifyCapacitySource,verifyCapacityPrerequisites,signCapacityPermit,verifyCapacityPermit} from './mike-dormant-capacity-install.mjs';
-const input={decision:'APPROVE EXACT DORMANT MIKE CAPACITY INSTALLATION'};
+const input={decision:'APPROVE DISPOSABLE MIKE CAPACITY PACKAGE REVIEW'};
 const d=makeCapacityDecision(input,12345,'a'.repeat(40));
 const bytes=readFileSync(new URL('./fixtures/mike-capacity/mike-capacity-bootstrap.review.sql',import.meta.url));
 const none={version:1,revokedIds:[]}, now=Date.UTC(2026,11,26);
@@ -43,7 +43,7 @@ for(const [label,mutate] of [
  ])test('fail closed: '+label,async()=>assert.rejects(()=>verifyCapacitySource(d,async p=>mutate(p,api(p)))));
 test('permit signature has one-time installation scope, not activation authority',()=>{
  const a=signed(),p=verifyCapacityPermit(d,a,none,opts);
- assert.equal(p.migrationAuthorized,true);assert.equal(p.singleApplication,true);assert.equal(p.activationAuthorized,false);assert.equal(p.executionAuthorized,false);assert.equal(p.providerQuotaVerified,false);assert.equal(p.expiresAt-now,86400000);
+ assert.equal(p.migrationAuthorized,false);assert.equal(p.packageReviewAuthorized,true);assert.equal(p.liveExecutorAuthorized,false);assert.equal(p.packageTarget,'disposable-fixture-only');assert.equal(p.singleApplication,true);assert.equal(p.activationAuthorized,false);assert.equal(p.executionAuthorized,false);assert.equal(p.providerQuotaVerified,false);assert.equal(p.expiresAt-now,86400000);
 });
 test('reject expired/future, tampered or wrong key, decision, revocation',()=>{
  const a=signed(),p=verifyCapacityPermit(d,a,none,opts);

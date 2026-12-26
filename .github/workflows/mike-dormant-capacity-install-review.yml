@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'signer/mike-dormant-capacity-install*'
+      - 'signer/mike-dormant-capacity-wrapper*'
       - 'signer/fixtures/mike-capacity/**'
       - '.github/workflows/protected-mike-dormant-capacity-install.yml'
       - '.github/workflows/mike-dormant-capacity-install-review.yml'
@@ -20,4 +21,53 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test signer/mike-owner-policy-v2.test.mjs signer/mike-storage-migration-permit.test.mjs signer/mike-dormant-capacity-install.test.mjs
+      - run: node --test signer/mike-owner-policy-v2.test.mjs signer/mike-storage-migration-permit.test.mjs signer/mike-dormant-capacity-install.test.mjs signer/mike-dormant-capacity-wrapper.test.mjs
+
+  disposable-atomic-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    services:
+      fixture:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: mike_capacity_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGDATABASE: mike_capacity_fixture
+      PGPASSWORD: fixture-only
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -f signer/fixtures/mike-capacity/disposable-package-fixture.sql
+          node --input-type=module <<'JS'
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import {composeDisposableMigration} from './signer/mike-dormant-capacity-wrapper.mjs';
+          const result=composeDisposableMigration(readFileSync('signer/fixtures/mike-capacity/mike-capacity-bootstrap.review.sql'),'a'.repeat(64));
+          const session='SET SESSION AUTHORIZATION mike_fixture_migrator;\n';
+          writeFileSync('/tmp/mike-valid.sql',session+result.sql);
+          writeFileSync('/tmp/mike-rollback.sql',session+result.sql.replace(/COMMIT;\n$/,"DO $$ BEGIN RAISE EXCEPTION 'forced rollback fixture'; END $$;\nCOMMIT;\n"));
+          JS
+          if psql -v ON_ERROR_STOP=1 -f /tmp/mike-rollback.sql >/tmp/mike-rollback.log 2>&1; then echo 'rollback fixture unexpectedly passed'; exit 1; fi
+          grep 'forced rollback fixture' /tmp/mike-rollback.log
+          test "$(psql -Atc "select count(*) from pg_namespace where nspname='engine_v2_mike_capacity'")" = 0
+          test "$(psql -Atc "select count(*) from pg_roles where rolname like 'mike_capacity_%_review'")" = 0
+          psql -v ON_ERROR_STOP=1 -f /tmp/mike-valid.sql
+          test "$(psql -Atc "select count(*) from engine_v2_mike_capacity.installation_receipt where permit_id=repeat('a',64)")" = 1
+          test "$(psql -Atc "select count(*) from storage.objects where bucket_id='alpha-v2-mike-evidence'")" = 6
+          if psql -v ON_ERROR_STOP=1 -f /tmp/mike-valid.sql >/tmp/mike-replay.log 2>&1; then echo 'replay unexpectedly passed'; exit 1; fi
+          grep 'capacity namespace or role collision' /tmp/mike-replay.log
+          test "$(psql -Atc "select count(*) from engine_v2_mike_capacity.installation_receipt")" = 1

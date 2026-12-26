@@ -1,0 +1,13 @@
+CREATE ROLE mike_fixture_migrator LOGIN CREATEROLE NOINHERIT;
+GRANT CREATE,TEMP ON DATABASE mike_capacity_fixture TO mike_fixture_migrator;
+CREATE SCHEMA engine_v2 AUTHORIZATION mike_fixture_migrator;
+CREATE SCHEMA storage AUTHORIZATION mike_fixture_migrator;
+SET ROLE mike_fixture_migrator;
+CREATE TABLE engine_v2.command_center_8019_execution(assignment_id text, manifest_digest text, lease uuid, signer_commit text, instance_id text);
+INSERT INTO engine_v2.command_center_8019_execution VALUES('8019','synthetic-manifest','00000000-0000-0000-0000-000000000001','synthetic-signer','synthetic-instance');
+CREATE TABLE engine_v2.command_center_8019_completion(assignment_id text,visual_evidence_digest text,receipt_key text,completed_at timestamptz);
+CREATE TABLE storage.buckets(id text,name text,public boolean);
+INSERT INTO storage.buckets VALUES('alpha-v2-mike-evidence','alpha-v2-mike-evidence',false);
+CREATE TABLE storage.objects(id uuid,bucket_id text,name text,created_at timestamptz,updated_at timestamptz,metadata jsonb);
+INSERT INTO storage.objects SELECT ('00000000-0000-0000-0000-00000000000'||i)::uuid,'alpha-v2-mike-evidence','synthetic-'||i,now(),now(),'{}' FROM generate_series(1,6) i;
+RESET ROLE;

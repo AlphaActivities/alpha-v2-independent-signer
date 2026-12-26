@@ -1,9 +1,8 @@
 // Review-only, separate protected decision for dormant Mike capacity installation.
 // No SQL executor, activation, provider measurement, customer data or assignment execution.
 import {createHash,createPrivateKey,createPublicKey,sign,verify,randomBytes} from 'node:crypto';
-import {readFileSync,writeFileSync,appendFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
-import {assertDispatch} from './mike-owner-policy-v2.mjs';
+import {wrapperSha256} from './mike-dormant-capacity-wrapper.mjs';
 import {makeDecision as standingReadDecision,verifyPrerequisites as verifyStandingRead} from './mike-storage-migration-permit.mjs';
 
 const signer='AlphaActivities/alpha-v2-independent-signer', engine='AlphaActivities/aksarbenlocksmiths';
@@ -12,7 +11,7 @@ const fingerprint='5bfdd281d8f1eefb0431ac10db3c0a27ffaaa991bf20853a0e62ecae17986
 const reviewedCommit='9b87c7b40369f6b2fd7b01492cf92edf9042ff8d', pr=37, base='cf6d77ffa62cea5a417f8cbf82d6b7dc94480590';
 const sqlPath='tools/development-engine-v2/command-center/mike-capacity-bootstrap.review.sql';
 const sqlSha256='58f6999d3618bd0fb82cdb35d12361a43348daf021d00e630ed4ab20c3c0461b', sqlBytes=13933;
-const decisionText='APPROVE EXACT DORMANT MIKE CAPACITY INSTALLATION';
+const decisionText='APPROVE DISPOSABLE MIKE CAPACITY PACKAGE REVIEW';
 const h40=/^[a-f0-9]{40}$/,h64=/^[a-f0-9]{64}$/,period=86400000;
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const int=x=>Number.isSafeInteger(x)&&x>0;
@@ -29,14 +28,14 @@ const checks=Object.freeze([
 ]);
 export function makeCapacityDecision(inputs,runId,sourceCommit){
  if(!keys(inputs,['decision'])||inputs.decision!==decisionText||!int(runId)||typeof sourceCommit!=='string'||!h40.test(sourceCommit))fail('Exact owner installation decision required');
- return Object.freeze({kind:'alpha-v2-mike-dormant-capacity-install-v1',ownerId,repository:engine,scope:'mike-private-staging',projectRef:'zkmpjxqalntloinlaxmh',assignmentId:'8019',reviewedCommit,reviewPr:pr,reviewBase:base,sqlPath,sqlSha256,sqlBytes,checks,standingApprovalId:standingId,protectedApprovalRunId:runId,signerSourceCommit:sourceCommit,schema:'engine_v2_mike_capacity',roles:Object.freeze(['mike_capacity_owner_review','mike_capacity_telemetry_review','mike_capacity_reservation_review','mike_capacity_accounting_review']),operation:'install-exact-disabled-capacity-schema-once',productionAllowed:false,customerDataAccess:false,additionalSpendCents:0,activationAuthorized:false,executionAuthorized:false,providerQuotaVerified:false,loginCredentialsAuthorized:false});
+ return Object.freeze({kind:'alpha-v2-mike-dormant-capacity-package-review-v2',ownerId,repository:engine,scope:'mike-private-staging',projectRef:'zkmpjxqalntloinlaxmh',assignmentId:'8019',reviewedCommit,reviewPr:pr,reviewBase:base,sqlPath,sqlSha256,sqlBytes,wrapperSha256,packageTarget:'disposable-fixture-only',liveExecutorAuthorized:false,checks,standingApprovalId:standingId,protectedApprovalRunId:runId,signerSourceCommit:sourceCommit,schema:'engine_v2_mike_capacity',roles:Object.freeze(['mike_capacity_owner_review','mike_capacity_telemetry_review','mike_capacity_reservation_review','mike_capacity_accounting_review']),operation:'review-exact-disabled-capacity-fixture-package',productionAllowed:false,customerDataAccess:false,additionalSpendCents:0,activationAuthorized:false,executionAuthorized:false,providerQuotaVerified:false,loginCredentialsAuthorized:false});
 }
 function canonical(d){
  const e=makeCapacityDecision({decision:decisionText},d?.protectedApprovalRunId,d?.signerSourceCommit);
  if(JSON.stringify(d)!==JSON.stringify(e))fail('Noncanonical install decision');
  return e;
 }
-export function capacityApprovalComment(d){return 'APPROVE DORMANT MIKE CAPACITY INSTALL '+sha(JSON.stringify(canonical(d)));}
+export function capacityApprovalComment(d){return 'APPROVE DISPOSABLE MIKE CAPACITY PACKAGE REVIEW '+sha(JSON.stringify(canonical(d)));}
 export function verifyCapacityApproval(history,d){
  if(!Array.isArray(history))fail('Approval history unavailable');
  const h=history.filter(x=>x?.environments?.some(e=>e.name==='alpha-v2-signing'));
@@ -75,9 +74,10 @@ export async function verifyCapacityPrerequisites(d,api,{now=Date.now()}={}){
 }
 function permit(d,id,issuedAt){
  canonical(d);if(typeof id!=='string'||!h64.test(id)||!int(issuedAt)||!int(issuedAt+period))fail('Invalid permit fields');
- return {...d,permitId:id,issuedAt,expiresAt:issuedAt+period,migrationAuthorized:true,singleApplication:true};
+ return {...d,permitId:id,issuedAt,expiresAt:issuedAt+period,migrationAuthorized:false,packageReviewAuthorized:true,singleApplication:true};
 }
 export function signCapacityPermit(d,keyPem,{now=Date.now(),expectedFingerprint=fingerprint}={}){
+ if(expectedFingerprint===fingerprint)fail('Protected key signing disabled for fixture review');
  const key=createPrivateKey(keyPem),pub=createPublicKey(key),spki=pub.export({format:'der',type:'spki'});
  if(key.asymmetricKeyType!=='ed25519'||sha(spki)!==expectedFingerprint)fail('Wrong protected key');
  const manifest=Buffer.from(JSON.stringify(permit(d,randomBytes(32).toString('hex'),now))),sig=sign(null,manifest,key);
@@ -93,28 +93,4 @@ export function verifyCapacityPermit(d,artifact,revocations,{now=Date.now(),expe
  if(revocations?.version!==1||!Array.isArray(revocations.revokedIds)||revocations.revokedIds.some(x=>typeof x!=='string'||!h64.test(x))||revocations.revokedIds.includes(m.permitId)||revocations.revokedIds.includes(standingId))fail('Permit or standing policy revoked or ledger unavailable');
  return Object.freeze(expected);
 }
-async function main(){
- const mode=process.argv[2],env=process.env,event=JSON.parse(readFileSync(env.GITHUB_EVENT_PATH,'utf8'));
- assertDispatch(event,env);
- const d=makeCapacityDecision(event.inputs,Number(env.GITHUB_RUN_ID),env.GITHUB_SHA),token=env.GH_TOKEN;
- if(!token)fail('Authenticated GitHub reader required');
- const api=async path=>{
-  const r=await fetch('https://api.github.com/'+path,{method:'GET',headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'alpha-v2-mike-dormant-capacity-signer','Cache-Control':'no-store'},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});
-  if(!r.ok)fail('GitHub verification failed: '+r.status);return r.json();
- };
- const revocations=await verifyCapacityPrerequisites(d,api);
- if(mode==='preflight'){
-  appendFileSync(env.GITHUB_STEP_SUMMARY,'### Dormant Mike capacity installation only\n\nProject: '+d.projectRef+'\n\nSQL SHA-256: '+d.sqlSha256+'\n\nFour NOLOGIN roles and a disabled, unpinned schema. No activation, measurement claim, execution, paid resource, or customer data. Requires fresh live catalog and separate atomic migration review. Copy exact protected approval comment:\n\n```text\n'+capacityApprovalComment(d)+'\n```\n');
-  return;
- }
- if(!['sign','verify'].includes(mode))fail('Invalid capacity signer mode');
- verifyCapacityApproval(await api('repos/'+signer+'/actions/runs/'+d.protectedApprovalRunId+'/approvals'),d);
- await mainHead(api,d);
- if(mode==='verify'){verifyCapacityPermit(d,JSON.parse(readFileSync('mike-dormant-capacity-install.signed.json','utf8')),revocations);return;}
- const key=env.SIGNER_PRIVATE_KEY;delete env.SIGNER_PRIVATE_KEY;
- if(!key)fail('Protected signing key unavailable');
- const artifact=signCapacityPermit(d,key);
- verifyCapacityPermit(d,artifact,revocations);
- writeFileSync('mike-dormant-capacity-install.signed.json',JSON.stringify(artifact,null,2)+'\n',{flag:'wx',mode:0o600});
-}
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)await main();
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)throw Error('Live migration permit unavailable: disposable package review only');
